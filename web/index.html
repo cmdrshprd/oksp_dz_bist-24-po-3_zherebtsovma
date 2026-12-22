@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Служба поддержки — Заявки</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --border: #d8dee6;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --ok: #15803d;
+      --ok-bg: #f0fdf4;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .auth-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input, select, textarea, button {
+      font: inherit;
+      font-size: 14px;
+    }
+
+    input, select, textarea {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      background: #ffffff;
+      color: var(--text);
+    }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      background: #ffffff;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .user-badge {
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 20px auto;
+      padding: 0 16px 40px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .banner {
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    .banner.error {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .banner.success {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid #bbf7d0;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    tfoot td {
+      font-weight: 700;
+      background: #f9fafb;
+      border-top: 2px solid var(--border);
+    }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .badge-new {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #bfdbfe;
+    }
+
+    .badge-in_progress {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border-color: #fde68a;
+    }
+
+    .badge-closed {
+      background: #f3f4f6;
+      color: #374151;
+      border-color: #d1d5db;
+    }
+
+    .badge-ok {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border-color: #bbf7d0;
+    }
+
+    .badge-breach {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    .ticket-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px 16px;
+      margin: 14px 0;
+      padding: 12px;
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .ticket-description {
+      white-space: pre-wrap;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      margin: 12px 0;
+    }
+
+    .comment-item {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      background: #fafafa;
+    }
+
+    .comment-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .comment-body {
+      white-space: pre-wrap;
+    }
+
+    .form-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 640px;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="brand">Служба поддержки</span>
+      <nav id="nav-tabs" class="nav-tabs hidden">
+        <button type="button" id="tab-tickets" class="tab-btn active">Заявки</button>
+        <button type="button" id="tab-summary" class="tab-btn hidden">Сводка</button>
+      </nav>
+    </div>
+
+    <div class="auth-form">
+      <form id="login-form" class="auth-form">
+        <input id="login-email" type="email" placeholder="Email" autocomplete="username" required>
+        <input id="login-password" type="password" placeholder="Пароль" autocomplete="current-password" required>
+        <button type="submit" class="primary">Войти</button>
+      </form>
+      <span id="user-badge" class="user-badge hidden"></span>
+      <button type="button" id="logout-btn" class="hidden">Выйти</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="global-message" class="banner hidden" role="status"></div>
+
+    <section id="login-placeholder" class="card">
+      <h2>Вход в систему</h2>
+      <p class="muted">Введите email и пароль на верхней панели для работы с заявками.</p>
+    </section>
+
+    <!-- Screen 1: Список заявок -->
+    <section id="screen-tickets" class="hidden">
+      <div class="card">
+        <h2>Список заявок</h2>
+        <div class="toolbar">
+          <div class="field">
+            <label for="filter-status">Статус</label>
+            <select id="filter-status">
+              <option value="">Все</option>
+              <option value="new">new</option>
+              <option value="in_progress">in_progress</option>
+              <option value="closed">closed</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-category">Категория</label>
+            <select id="filter-category">
+              <option value="">Все категории</option>
+            </select>
+          </div>
+          <button type="button" id="refresh-tickets-btn">Обновить</button>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Заголовок</th>
+              <th>Статус</th>
+              <th>Категория</th>
+              <th>Создана</th>
+              <th>Действия</th>
+            </tr>
+          </thead>
+          <tbody id="tickets-tbody"></tbody>
+        </table>
+
+        <div class="pagination">
+          <button type="button" id="prev-page-btn">Предыдущая</button>
+          <span id="pagination-info" class="muted">Страница 1 из 1 (всего 0)</span>
+          <button type="button" id="next-page-btn">Следующая</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Новая заявка</h3>
+        <form id="create-ticket-form" class="form-stack">
+          <div class="field">
+            <label for="new-ticket-title">Заголовок</label>
+            <input id="new-ticket-title" type="text" required>
+          </div>
+          <div class="field">
+            <label for="new-ticket-category">Категория</label>
+            <select id="new-ticket-category" required></select>
+          </div>
+          <div class="field">
+            <label for="new-ticket-description">Описание</label>
+            <textarea id="new-ticket-description" rows="4" required></textarea>
+          </div>
+          <div>
+            <button type="submit" class="primary">Создать заявку</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Screen 2: Карточка заявки -->
+    <section id="screen-detail" class="hidden">
+      <div class="card">
+        <div class="toolbar" style="justify-content: space-between; align-items: center;">
+          <button type="button" id="back-to-list-btn">← К списку заявок</button>
+          <div id="detail-actions"></div>
+        </div>
+
+        <h2 id="detail-title"></h2>
+        <div class="ticket-meta" id="detail-meta"></div>
+        <div class="ticket-description" id="detail-description"></div>
+
+        <h3>Комментарии</h3>
+        <div id="detail-comments"></div>
+
+        <form id="add-comment-form" class="form-stack hidden" style="margin-top: 14px;">
+          <div class="field">
+            <label for="comment-body">Новый комментарий</label>
+            <textarea id="comment-body" rows="3" required></textarea>
+          </div>
+          <div>
+            <button type="submit" class="primary">Отправить комментарий</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Screen 3: Сводка (agent only) -->
+    <section id="screen-summary" class="hidden">
+      <div class="card">
+        <div class="toolbar" style="justify-content: space-between; align-items: center;">
+          <h2 style="margin: 0;">Сводка по категориям и SLA</h2>
+          <button type="button" id="refresh-summary-btn">Обновить</button>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Категория</th>
+              <th>SLA (мин)</th>
+              <th>Открыто</th>
+              <th>Всего</th>
+              <th>Нарушений SLA</th>
+              <th>Доля нарушений (%)</th>
+            </tr>
+          </thead>
+          <tbody id="summary-tbody"></tbody>
+          <tfoot id="summary-tfoot"></tfoot>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
