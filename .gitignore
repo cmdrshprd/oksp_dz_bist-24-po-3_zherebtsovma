@@ -1,0 +1,5 @@
+.env
+*.exe
+bin/
+bench_*.txt
+*.csv
