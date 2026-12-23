@@ -78,6 +78,8 @@
 | `POSTGRES_USER` | Имя пользователя PostgreSQL в Docker Compose | `app` |
 | `POSTGRES_PASSWORD` | Пароль пользователя PostgreSQL в Docker Compose | `changeme` |
 | `POSTGRES_PORT` | Порт PostgreSQL на хосте (`127.0.0.1:${POSTGRES_PORT}:5432`) | `5432` |
+| `PPROF_PORT` | Порт отладочного сервера `net/http/pprof` на хосте (`127.0.0.1:${PPROF_PORT}:6060`) | `6060` |
+| `DATABASE_URL_PARAMS` | Необязательный суффикс параметров `DATABASE_URL` в Compose (например `?pool_max_conns=2`) | пусто |
 
 ## 5. Проверка работоспособности
 
@@ -120,3 +122,62 @@ go run ./cmd/bench -warmup=5 -runs=30
 | `PATCH /api/tickets/{id}/status` | `agent` | Path: `id` (int64 > 0); JSON: `{"status": "in_progress" \| "closed"}` (допустимы `new->in_progress`, `in_progress->closed`) | `200 OK`: обновлённый объект заявки `Ticket` | `401`, `403`, `404`, `409`, `422`, `500` |
 | `POST /api/tickets/{id}/comments` | `client`, `agent` | Path: `id` (int64 > 0); JSON: `{"body": string}` (только в статусе `in_progress`) | `201 Created`: созданный комментарий `Comment` | `401`, `404`, `409`, `422`, `500` |
 | `GET /api/summary` | `agent` | — | `200 OK`: сводка SLA `Summary` (`categories`, `total_open_count`, `total_tickets`, `total_breached_count`, `total_breach_rate`) | `401`, `403`, `500` |
+
+## 7. Нагрузочное тестирование (`k6`) и профилирование (`pprof`)
+
+Проект нагрузочных тестов расположен в каталоге [`load/`](load/) и запускается в контейнере `k6` (`grafana/k6`, образ собирается из `load/Dockerfile` в профиле Compose `load`) с открытой моделью нагрузки (`constant-arrival-rate`) и порогом `p(95)<500 мс`, `http_req_failed<1%`. Вход (`GET /api/me`) и подготовка пулов ID выполняются один раз в `setup()` с тегом `operation: setup` и в пороги не попадают. Ожидаемые доменные отказы `409 Conflict` на `PATCH /api/tickets/{id}/status` и `POST /api/tickets/{id}/comments` учитываются отдельно в метрике `business_conflicts`.
+
+### Профиль нагрузки (сумма весов = 100)
+
+| Операция | Вес | Обоснование |
+|---|---|---|
+| `GET /api/tickets` (общий список) | 25 | Основной экран очереди поддержки, открывается после каждого действия |
+| `GET /api/tickets` (фильтр `status`, `category_id`) | 15 | Отбор заявок по статусу и категории при разборе очереди |
+| `GET /api/tickets/{id}` | 25 | Открытие карточки для чтения переписки и контроля SLA перед ответом |
+| `GET /api/categories` | 10 | Загрузка справочника категорий для фильтров и формы создания заявки |
+| `POST /api/tickets/{id}/comments` | 12 | Переписка по активным заявкам (`in_progress`): несколько сообщений на заявку |
+| `POST /api/tickets` | 5 | Регистрация нового обращения клиентом или сотрудником |
+| `PATCH /api/tickets/{id}/status` | 6 | Смена статуса (`new -> in_progress`, `in_progress -> closed`) |
+| `GET /api/summary` | 2 | Сводка по SLA, просматривается руководителем периодически |
+
+### Структура каталога `load/`
+
+- `load/config.js` — параметры запуска (`BASE_URL`, `AUTH_EMAIL`, `AUTH_PASSWORD`, `RATE`, `DURATION`, `LIMIT_MS`, `PRE_ALLOCATED_VUS`, `MAX_VUS`) и фабрика `options` с `constant-arrival-rate` (`timeUnit: "10s"` для поддержки дробных частот).
+- `load/flows/auth.js` — Basic Auth и подготовка раздельных пулов ID в `setup()` (`commentPool`, `newPool`, `closePool`).
+- `load/validators/api.js` — проверки `check()`, обработка ожидаемых `409 Conflict`, учёт `X-DB-Time-Ms` и длительности по каждому эндпоинту.
+- `load/scenarios/mixed.js` и `load/scenarios/heavy.js` — смешанный профиль и тяжёлая операция (`GET /api/summary`).
+- `load/tests/smoke.test.js`, `load/tests/mixed.test.js`, `load/tests/heavy.test.js` — точки входа `k6`.
+
+### Команды запуска
+
+Перенаполнение рабочего объёма данных (выполнять перед серией испытаний):
+
+```bash
+docker compose exec -T app /app/seed -mode=work
+```
+
+Сборка образа `k6` и проверка работоспособности всех операций (smoke-тест, 1 итерация):
+
+```bash
+docker compose --profile load build k6
+docker compose run --rm k6 run /load/tests/smoke.test.js
+```
+
+Ступень смешанного профиля (пример: `4` запр./с, `30s`, порог `500 мс`):
+
+```bash
+docker compose run --rm k6 run -e RATE=4 -e DURATION=30s -e LIMIT_MS=500 /load/tests/mixed.test.js
+```
+
+Ступень самой тяжёлой операции `GET /api/summary` (поддерживаются дробные частоты, например `0.5`):
+
+```bash
+docker compose run --rm k6 run -e RATE=2 -e DURATION=30s -e LIMIT_MS=500 /load/tests/heavy.test.js
+```
+
+Снятие CPU-профиля `pprof` (отдельный порт `127.0.0.1:6060`, включается через `PPROF_ADDR`):
+
+```bash
+curl -o cpu.pb.gz "http://127.0.0.1:6060/debug/pprof/profile?seconds=20"
+go tool pprof -top cpu.pb.gz
+```

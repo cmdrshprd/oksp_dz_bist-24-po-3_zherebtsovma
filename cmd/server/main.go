@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/http/pprof"
 	"os"
 	"os/signal"
 	"syscall"
@@ -20,6 +21,16 @@ import (
 	"matvey_zherebtsov/internal/metrics"
 	"matvey_zherebtsov/internal/repo"
 )
+
+func newPprofMux() *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/debug/pprof/", pprof.Index)
+	mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+	mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
+	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
+	return mux
+}
 
 func main() {
 	_ = godotenv.Load()
@@ -81,6 +92,21 @@ func main() {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
+	var pprofSrv *http.Server
+	if pprofAddr := os.Getenv("PPROF_ADDR"); pprofAddr != "" {
+		pprofSrv = &http.Server{
+			Addr:              pprofAddr,
+			Handler:           newPprofMux(),
+			ReadHeaderTimeout: 10 * time.Second,
+		}
+		go func() {
+			log.Printf("pprof listening on http://%s/debug/pprof/", pprofAddr)
+			if err := pprofSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Printf("pprof server error: %v", err)
+			}
+		}()
+	}
+
 	errCh := make(chan error, 1)
 	go func() {
 		log.Printf("listening on http://%s", addr)
@@ -98,6 +124,11 @@ func main() {
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
+		if pprofSrv != nil {
+			if err := pprofSrv.Shutdown(shutdownCtx); err != nil {
+				log.Printf("pprof server shutdown error: %v", err)
+			}
+		}
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			log.Printf("http server shutdown error: %v", err)
 		}
