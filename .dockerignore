@@ -1,0 +1,7 @@
+.env
+.git
+.superpowers
+bin
+*.exe
+bench_*.txt
+*.csv

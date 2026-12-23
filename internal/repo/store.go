@@ -426,6 +426,7 @@ func (s *PGStore) LoadSummaryData(ctx context.Context) (SummaryData, error) {
 	if err := ticketRows.Err(); err != nil {
 		return SummaryData{}, err
 	}
+	ticketRows.Close()
 
 	const agentCommentsQuery = `
 		SELECT cm.ticket_id, cm.created_at
